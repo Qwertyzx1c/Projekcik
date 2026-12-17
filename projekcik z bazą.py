@@ -5,24 +5,40 @@ import sqlite3
 class BazaDanych:
 
     def polacz(self):
-        self.polaczenie = sqlite3.connect("biblioteka.db")
+        self.polaczenie = sqlite3.connect("biblioteka2.db")
         self.kursor = self.polaczenie.cursor()
-
-    def utworz_tabele(self):
-        self.kursor.execute("""
-            CREATE TABLE IF NOT EXISTS ksiazki (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                tytul TEXT NOT NULL,
-                autor TEXT NOT NULL,
-                rok INTEGER,
-                dostepna INTEGER DEFAULT 1
-            )
-        """)
-        self.polaczenie.commit()
+    try:
+        def utworz_tabele(self):
+            self.kursor.execute("""
+                CREATE TABLE IF NOT EXISTS ksiazki (
+                    id_ksiazki INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tytul TEXT NOT NULL,
+                    autor TEXT NOT NULL,
+                    rok INTEGER,
+                )
+            """)
+            self.kursor.execute("""
+                CREATE TABLE IF NOT EXISTS uzytkownicy (
+                    id_uzytkownika INTEGER PRIMARY KEY AUTOINCREMENT,
+                    imie TEXT NOT NULL,
+                    nazwisko TEXT NOT NULL,
+                    typ_uzytkownika TEXT NOT NULL
+                )
+            """)
+            self.kursor.execute("""
+                CREATE TABLE IF NOT EXISTS wypozyczenia (
+                    id_wypozyczenia INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_uzytkownika INTEGER,
+                    id_ksiazki INTEGER,
+                    status INTEGER DEFAULT 1
+                )
+            """)
+            self.polaczenie.commit()
+    except sqlite3.Error:
+                print("Blad: Nie dodaje bazy")
 
     def zamknij(self):
         self.polaczenie.close()
-
 
 class Biblioteka:
 
@@ -136,7 +152,7 @@ class Biblioteka:
             id_ksiazki = int(input("Podaj ID ksiazki: "))
 
             baza.kursor.execute("""
-                UPDATE ksiazki
+                UPDATE wypozyczenia
                 SET dostepna = 0
                 WHERE id = ? AND dostepna = 1
             """, (id_ksiazki,))
@@ -156,7 +172,7 @@ class Biblioteka:
             id_ksiazki = int(input("Podaj ID ksiazki: "))
 
             baza.kursor.execute("""
-                UPDATE ksiazki
+                UPDATE wypozyczenia
                 SET dostepna = 1
                 WHERE id = ? AND dostepna = 0
             """, (id_ksiazki,))
@@ -178,7 +194,7 @@ class Biblioteka:
         print("Liczba ksiazek:", wynik[0])
 
 
-def menu():
+def menu_admina():
 
     baza = BazaDanych()
     biblioteka = Biblioteka()
@@ -233,4 +249,4 @@ def menu():
         else:
             print("Nieprawidlowa opcja!")
 
-menu()
+menu_admina()
