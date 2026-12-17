@@ -14,14 +14,14 @@ class BazaDanych:
                     id_ksiazki INTEGER PRIMARY KEY AUTOINCREMENT,
                     tytul TEXT NOT NULL,
                     autor TEXT NOT NULL,
-                    rok INTEGER,
+                    rok INTEGER
                 )
             """)
             self.kursor.execute("""
                 CREATE TABLE IF NOT EXISTS uzytkownicy (
                     id_uzytkownika INTEGER PRIMARY KEY AUTOINCREMENT,
-                    imie TEXT NOT NULL,
-                    nazwisko TEXT NOT NULL,
+                    login TEXT NOT NULL,
+                    haslo TEXT NOT NULL,
                     typ_uzytkownika TEXT NOT NULL
                 )
             """)
@@ -39,6 +39,18 @@ class BazaDanych:
 
     def zamknij(self):
         self.polaczenie.close()
+
+        uzytkownicy = [
+            ('mikolaj_golonka','haslo123','Admin'),
+            ('adam_malysz','makowiec67','Admin'),
+            ('marcin_pudzianowski','oranzada20','Klient'),
+            ('maryla_lodowicz','jakiesnapewno','Klient'),
+            ('zenek_martyniuk','admin234','Klient'),
+            ('marcin_najman','maslo456','Klient')
+        ]
+        self.kursor.executemany(
+            'INSERT OR IGNORE INTO uzytkownicy (imie, nazwisko, typ_uzytkownika) VALUES (?, ?, ?)', uzytkownicy)
+
 
 class Biblioteka:
 
