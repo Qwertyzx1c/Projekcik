@@ -1,11 +1,9 @@
-
 import sqlite3
-
 
 class BazaDanych:
 
     def polacz(self):
-        self.polaczenie = sqlite3.connect("biblioteka2.db")
+        self.polaczenie = sqlite3.connect("biblioteka.db")
         self.kursor = self.polaczenie.cursor()
     try:
         def utworz_tabele(self):
@@ -35,22 +33,31 @@ class BazaDanych:
             """)
             self.polaczenie.commit()
     except sqlite3.Error:
-                print("Blad: Nie dodaje bazy")
+        print("Blad: Nie dodaje bazy")
 
     def zamknij(self):
-        self.polaczenie.close()
+            uzytkownicy = [
+                ('mikolaj_golonka','haslo123','Admin'),
+                ('adam_malysz','makowiec67','Admin'),
+                ('marcin_pudzianowski','oranzada20','Klient'),
+                ('maryla_lodowicz','jakiesnapewno','Klient'),
+                ('zenek_martyniuk','admin234','Klient'),
+                ('marcin_najman','maslo456','Klient')
+            ]
 
-        uzytkownicy = [
-            ('mikolaj_golonka','haslo123','Admin'),
-            ('adam_malysz','makowiec67','Admin'),
-            ('marcin_pudzianowski','oranzada20','Klient'),
-            ('maryla_lodowicz','jakiesnapewno','Klient'),
-            ('zenek_martyniuk','admin234','Klient'),
-            ('marcin_najman','maslo456','Klient')
-        ]
-        self.kursor.executemany(
-            'INSERT OR IGNORE INTO uzytkownicy (imie, nazwisko, typ_uzytkownika) VALUES (?, ?, ?)', uzytkownicy)
+            self.kursor.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_login
+                ON uzytkownicy(login)
+            """)
+            
+            self.kursor.executemany("""
+                INSERT OR IGNORE INTO uzytkownicy (login, haslo, typ_uzytkownika)
+                VALUES (?, ?, ?)
+            """, uzytkownicy)
 
+            self.polaczenie.commit()
+            print("Dodano użytkowników!")
+            
 
 class Biblioteka:
 
@@ -64,10 +71,11 @@ class Biblioteka:
                 print("Tytul i autor nie moga byc puste!")
                 return
 
-            baza.kursor.execute(
-                "INSERT INTO ksiazki (tytul, autor, rok) VALUES (?, ?, ?)",
+            baza.kursor.execute("""
+                INSERT OR IGNORE INTO ksiazki
                 (tytul, autor, rok)
-            )
+                VALUES (?, ?, ?)
+            """, (tytul, autor, rok))
 
             baza.polaczenie.commit()
             print("Dodano ksiazke!")
@@ -80,28 +88,40 @@ class Biblioteka:
 
     def wyswietl_ksiazki(self, baza):
         try:
-            baza.kursor.execute("SELECT * FROM ksiazki")
+            baza.kursor.execute("""
+                SELECT 
+                    ksiazki.id_ksiazki,
+                    ksiazki.tytul,
+                    ksiazki.autor,
+                    ksiazki.rok,
+                    wypozyczenia.status
+                FROM ksiazki
+                LEFT JOIN wypozyczenia
+                ON ksiazki.id_ksiazki = wypozyczenia.id_ksiazki
+            """)
+
             ksiazki = baza.kursor.fetchall()
 
             if not ksiazki:
-                print("Brak ksiazek w bibliotece.")
+                print("Brak ksiazek w bibliotece!")
                 return
 
             for ksiazka in ksiazki:
-                status = "Dostepna" if ksiazka[4] else "Wypozyczona"
+                if ksiazka[4] == 1:
+                    status = "Wypozyczona"
+                else:
+                    status = "Dostepna"
 
-                print(
-                    f"ID: {ksiazka[0]} | "
-                    f"Tytul: {ksiazka[1]} | "
-                    f"Autor: {ksiazka[2]} | "
-                    f"Rok: {ksiazka[3]} | "
-                    f"Status: {status}"
-                )
+                print("--------------------------------")
+                print("ID:", ksiazka[0])
+                print("Tytul:", ksiazka[1])
+                print("Autor:", ksiazka[2])
+                print("Rok:", ksiazka[3])
+                print("Status:", status)
 
         except sqlite3.Error as blad:
-            print("Blad:", blad)
-
-
+            print("Blad bazy danych:", blad)
+    
     def wyszukaj_ksiazke(self, baza):
         tytul = input("Podaj tytul do wyszukania: ")
 
@@ -115,15 +135,15 @@ class Biblioteka:
         if wyniki:
             for ksiazka in wyniki:
                 print(ksiazka)
-        else:
-            print("Nie znaleziono ksiazki.")
+            else:
+                print("Nie znaleziono ksiazki.")
 
     def usun_ksiazke(self, baza):
         try:
             id_ksiazki = int(input("Podaj ID ksiazki: "))
 
             baza.kursor.execute(
-                "DELETE FROM ksiazki WHERE id = ?",
+                "DELETE FROM ksiazki WHERE id_ksiazki = ?",
                 (id_ksiazki,)
             )
 
@@ -146,7 +166,7 @@ class Biblioteka:
             baza.kursor.execute("""
                 UPDATE ksiazki
                 SET tytul = ?, autor = ?
-                WHERE id = ?
+                WHERE id_ksiazki = ?
             """, (nowy_tytul, nowy_autor, id_ksiazki))
 
             baza.polaczenie.commit()
@@ -161,49 +181,160 @@ class Biblioteka:
 
     def wypozycz_ksiazke(self, baza):
         try:
+            id_uzytkownika = int(input("Podaj ID uzytkownika: "))
             id_ksiazki = int(input("Podaj ID ksiazki: "))
 
+            baza.kursor.execute(
+                "SELECT id_ksiazki FROM ksiazki WHERE id_ksiazki = ?",
+                (id_ksiazki,)
+            )
+
+            if baza.kursor.fetchone() is None:
+                print("Nie ma takiej ksiazki!")
+                return
+
             baza.kursor.execute("""
-                UPDATE wypozyczenia
-                SET dostepna = 0
-                WHERE id = ? AND dostepna = 1
+                SELECT id_wypozyczenia
+                FROM wypozyczenia
+                WHERE id_ksiazki = ? AND status = 1
             """, (id_ksiazki,))
 
-            baza.polaczenie.commit()
+            if baza.kursor.fetchone():
+                print("Ksiazka jest juz wypozyczona!")
+                return
 
-            if baza.kursor.rowcount > 0:
-                print("Wypozyczono ksiazke.")
-            else:
-                print("Ksiazka jest juz wypozyczona lub nie istnieje.")
+            baza.kursor.execute("""
+                INSERT INTO wypozyczenia
+                (id_uzytkownika, id_ksiazki, status)
+                VALUES (?, ?, 1)
+            """, (id_uzytkownika, id_ksiazki))
+
+            baza.polaczenie.commit()
+            print("Wypozyczono ksiazke!")
 
         except ValueError:
             print("ID musi byc liczba!")
+
+        except sqlite3.Error as blad:
+            print("Blad bazy danych:", blad)
 
     def zwroc_ksiazke(self, baza):
         try:
-            id_ksiazki = int(input("Podaj ID ksiazki: "))
+            id_ksiazki = int(input("Podaj ID ksiazki do zwrotu: "))
 
             baza.kursor.execute("""
                 UPDATE wypozyczenia
-                SET dostepna = 1
-                WHERE id = ? AND dostepna = 0
+                SET status = 0
+                WHERE id_ksiazki = ? AND status = 1
             """, (id_ksiazki,))
 
             baza.polaczenie.commit()
 
             if baza.kursor.rowcount > 0:
-                print("Zwrócono ksiazke.")
+                print("Zwrócono ksiazke!")
             else:
-                print("Ksiazka nie jest wypozyczona lub nie istnieje.")
+                print("Ksiazka nie jest wypozyczona!")
 
         except ValueError:
             print("ID musi byc liczba!")
+
+        except sqlite3.Error as blad:
+            print("Blad bazy danych:", blad)
 
     def liczba_ksiazek(self, baza):
         baza.kursor.execute("SELECT COUNT(*) FROM ksiazki")
         wynik = baza.kursor.fetchone()
 
         print("Liczba ksiazek:", wynik[0])
+
+
+def logowanie():
+    baza = BazaDanych()
+    baza.polacz()
+    baza.utworz_tabele()
+
+    login = input("Podaj login: ")
+    haslo = input("Podaj haslo: ")
+
+    baza.kursor.execute("""
+        SELECT typ_uzytkownika
+        FROM uzytkownicy
+        WHERE login = ? AND haslo = ?
+    """, (login, haslo))
+
+    wynik = baza.kursor.fetchone()
+    baza.zamknij()
+
+    if wynik:
+        print("Zalogowano pomyslnie!")
+
+        if wynik[0] == "Admin":
+            menu_admina()
+
+        elif wynik[0] == "Klient":
+            menu_uzytkownika2()
+
+    else:
+        print("Niepoprawny login lub haslo!")
+
+def menu_glowne():
+    while True:
+        print("\n========== BIBLIOTEKA ==========")
+        print("1. Logowanie")
+        print("0. Wyjscie")
+        print("================================")
+
+        wybor = input("Wybierz opcje: ")
+
+        if wybor == "1":
+            logowanie()
+
+        elif wybor == "0":
+            print("Zamykanie programu...")
+            break
+
+        else:
+            print("Nieprawidlowa opcja!")
+
+
+def menu_uzytkownika2():
+
+    baza = BazaDanych()
+    biblioteka = Biblioteka()
+
+    baza.polacz()
+    baza.utworz_tabele()
+
+    while True:
+        print("\n========== MENU UZYTKOWNIKA ==========")
+        print("1. Wyswietl ksiazki")
+        print("2. Wyszukaj ksiazke")
+        print("3. Wypozycz ksiazke")
+        print("4. Zwroc ksiazke")
+        print("0. Wyjscie")
+        print("======================================")
+
+        wybor = input("Wybierz opcje: ")
+
+        if wybor == "1":
+            biblioteka.wyswietl_ksiazki(baza)
+
+        elif wybor == "2":
+            biblioteka.wyszukaj_ksiazke(baza)
+
+        elif wybor == "3":
+            biblioteka.wypozycz_ksiazke(baza)
+
+        elif wybor == "4":
+            biblioteka.zwroc_ksiazke(baza)
+
+        elif wybor == "0":
+            print("Zamykanie menu...")
+            baza.zamknij()
+            break
+
+        else:
+            print("Nieprawidlowa opcja!")
 
 
 def menu_admina():
@@ -215,7 +346,7 @@ def menu_admina():
     baza.utworz_tabele()
 
     while True:
-        print("\n========== BIBLIOTEKA ==========")
+        print("\n========== MENU ADMINA ==========")
         print("1. Dodaj ksiazke")
         print("2. Wyswietl ksiazki")
         print("3. Wyszukaj ksiazke")
@@ -261,4 +392,4 @@ def menu_admina():
         else:
             print("Nieprawidlowa opcja!")
 
-menu_admina()
+menu_glowne()
