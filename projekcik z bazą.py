@@ -247,7 +247,6 @@ class Biblioteka:
 
         print("Liczba ksiazek:", wynik[0])
 
-
 def logowanie():
     baza = BazaDanych()
     baza.polacz()
@@ -296,7 +295,6 @@ def menu_glowne():
         else:
             print("Nieprawidlowa opcja!")
 
-
 def menu_uzytkownika2():
 
     baza = BazaDanych()
@@ -335,7 +333,6 @@ def menu_uzytkownika2():
 
         else:
             print("Nieprawidlowa opcja!")
-
 
 def menu_admina():
 
