@@ -31,6 +31,26 @@ class BazaDanych:
                     status INTEGER DEFAULT 1
                 )
             """)
+            self.kursor.execute("""
+                CREATE TABLE IF NOT EXISTS klienci (
+                    id_klienta INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_uzytkownika INTEGER UNIQUE,
+                    imie TEXT NOT NULL,
+                    nazwisko TEXT NOT NULL,
+                    adres TEXT NOT NULL,
+                    telefon TEXT NOT NULL
+                )
+            """)
+            self.kursor.execute("""
+                CREATE TABLE IF NOT EXISTS pracownicy (
+                    id_pracownika INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_uzytkownika INTEGER UNIQUE,
+                    imie TEXT NOT NULL,
+                    nazwisko TEXT NOT NULL,
+                    adres TEXT NOT NULL,
+                    telefon TEXT NOT NULL
+                )
+            """)
             self.polaczenie.commit()
     except sqlite3.Error:
         print("Blad: Nie dodaje bazy")
@@ -57,7 +77,56 @@ class BazaDanych:
 
             self.polaczenie.commit()
             print("Dodano użytkowników!")
-            
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO pracownicy
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Mikolaj', 'Golonka', 'Katowice', '500100100'
+                FROM uzytkownicy
+                WHERE login = 'mikolaj_golonka'
+            """)
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO pracownicy
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Adam', 'Malysz', 'Wisla', '500200200'
+                FROM uzytkownicy
+                WHERE login = 'adam_malysz'
+            """)
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO klienci
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Marcin', 'Pudzianowski', 'Warszawa', '500300300'
+                FROM uzytkownicy
+                WHERE login = 'marcin_pudzianowski'
+            """)
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO klienci
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Maryla', 'Lodowicz', 'Zielona Gora', '500400400'
+                FROM uzytkownicy
+                WHERE login = 'maryla_lodowicz'
+            """)
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO klienci
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Zenek', 'Martyniuk', 'Bialystok', '500500500'
+                FROM uzytkownicy
+                WHERE login = 'zenek_martyniuk'
+            """)
+
+            self.kursor.execute("""
+                INSERT OR IGNORE INTO klienci
+                (id_uzytkownika, imie, nazwisko, adres, telefon)
+                SELECT id_uzytkownika, 'Marcin', 'Najman', 'Czestochowa', '500600600'
+                FROM uzytkownicy
+                WHERE login = 'marcin_najman'
+            """)
+
+            self.polaczenie.commit()
 
 class Biblioteka:
 
